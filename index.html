@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Information Theory Visualizer</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.plot.ly/plotly-2.25.2.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f9;
+        }
+        header, footer {
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            padding: 1rem;
+        }
+        main {
+            padding: 1rem;
+        }
+        #controls {
+            margin-bottom: 2rem;
+        }
+        #controls label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+        }
+        #controls select, #controls input[type=range], #controls button {
+            width: 100%;
+            padding: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        #controls input[type=range] {
+            appearance: none;
+            height: 8px;
+            background: #ddd;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+        #controls input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #333;
+            cursor: pointer;
+        }
+        #controls input[type=range]:hover {
+            opacity: 1;
+        }
+        #controls button {
+            background-color: #333;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+        }
+        #controls button:hover {
+            background-color: #555;
+        }
+        #plot-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #sankey-diagram, #heatmap {
+            max-width: 90%;
+            height: 500px;
+            margin-bottom: 1rem;
+        }
+        .visualization {
+            transition: opacity 0.5s ease-in-out;
+        }
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Information Theory Visualizer</h1>
+    </header>
+
+    <main>
+        <section id="controls">
+            <h2>Controls</h2>
+            <div>
+                <label for="data-source">Select Data Source:</label>
+                <select id="data-source">
+                    <option value="data1">Dataset 1</option>
+                    <option value="data2">Dataset 2</option>
+                    <option value="data3">Dataset 3</option>
+                </select>
+            </div>
+            <div>
+                <label for="entropy-slider">Entropy Threshold: <span id="entropy-value">0.5</span></label>
+                <input type="range" id="entropy-slider" min="0" max="1" step="0.01" value="0.5">
+            </div>
+            <button id="run-button">Run Computation</button>
+        </section>
+
+        <section id="visualization">
+            <h2>Visualization</h2>
+            <div id="plot-container">
+                <div id="sankey-diagram" class="visualization"></div>
+                <div id="heatmap" class="visualization hidden"></div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>Created as part of the Information Theory Visualizer project.</p>
+    </footer>
+
+    <script>
+        // App state
+        const state = {
+            dataSource: 'data1',
+            entropyThreshold: 0.5,
+            currentVisualization: 'sankey'
+        };
+
+        // DOM elements
+        const dataSourceDropdown = document.getElementById('data-source');
+        const entropySlider = document.getElementById('entropy-slider');
+        const entropyValue = document.getElementById('entropy-value');
+        const sankeyDiagram = document.getElementById('sankey-diagram');
+        const heatmap = document.getElementById('heatmap');
+        const runButton = document.getElementById('run-button');
+
+        // Functions to render visualizations
+        function renderSankey(data) {
+            const sankeyData = {
+                type: "sankey",
+                node: {
+                    label: data.nodes,
+                    color: data.node_colors
+                },
+                link: {
+                    source: data.links.source,
+                    target: data.links.target,
+                    value: data.links.value,
+                    color: data.link_colors
+                }
+            };
+
+            const layout = {
+                title: "Sankey Diagram",
+                font: {
+                    size: 10
+                }
+            };
+
+            Plotly.react(sankeyDiagram, [sankeyData], layout);
+        }
+
+        function renderHeatmap(data) {
+            const heatmapData = [
+                {
+                    z: data.values,
+                    x: data.x,
+                    y: data.y,
+                    type: 'heatmap'
+                }
+            ];
+
+            const layout = {
+                title: "Heatmap Visualization",
+                xaxis: {
+                    title: "X Axis"
+                },
+                yaxis: {
+                    title: "Y Axis"
+                }
+            };
+
+            Plotly.react(heatmap, heatmapData, layout);
+        }
+
+        // Function to fetch data from backend
+        function fetchData() {
+            return fetch(`/data?source=${state.dataSource}&threshold=${state.entropyThreshold}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`Network response was not ok (${response.statusText})`);
+                    }
+                    return response.json();
+                });
+        }
+
+        // Function to update the visualization
+        function updateVisualization() {
+            fetchData()
+                .then(data => {
+                    if (state.currentVisualization === 'sankey') {
+                        sankeyDiagram.classList.remove('hidden');
+                        heatmap.classList.add('hidden');
+                        renderSankey(data);
+                    } else {
+                        heatmap.classList.remove('hidden');
+                        sankeyDiagram.classList.add('hidden');
+                        renderHeatmap(data);
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        // Event listeners
+        dataSourceDropdown.addEventListener('change', event => {
+            state.dataSource = event.target.value;
+            updateVisualization();
+        });
+
+        entropySlider.addEventListener('input', event => {
+            state.entropyThreshold = +event.target.value;
+            entropyValue.textContent = state.entropyThreshold.toFixed(2);
+            updateVisualization();
+        });
+
+        runButton.addEventListener('click', () => {
+            updateVisualization();
+        });
+
+        // Initialize the app with default visualization
+        document.addEventListener('DOMContentLoaded', () => {
+            updateVisualization();
+        });
+
+        // Accessible labeling
+        document.getElementById('sankey-diagram').setAttribute('aria-label', 'Sankey diagram visualization');
+        document.getElementById('heatmap').setAttribute('aria-label', 'Heatmap visualization');
+    </script>
+</body>
+</html>
